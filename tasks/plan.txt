@@ -1,0 +1,371 @@
+# AI Data Validator — Hinglish Project Roadmap
+
+Bilkul! Neeche tumhare current `pyproject.toml` ke hisaab se project banane ka step-by-step plan hai. Har phase mein **tasks**, **example**, **kyun useful hai**, aur **Done Check** diya hai.
+
+Tumhare `pyproject.toml` mein Pydantic, pytest, Ruff aur `pydantic-settings` already hain—unhe dobara install karne ki zaroorat nahi. `pydantic-settings` ko baad mein use karenge.
+
+## Phase 1: Project aur VS Code setup
+
+### Tasks
+
+- [ ] VS Code mein apne project ka **root folder** kholo—jahan `pyproject.toml` hai.
+- [ ] VS Code terminal kholo aur chalao:
+  ```bash
+  uv sync
+  ```
+- [ ] Python version check karo:
+  ```bash
+  uv run python --version
+  ```
+- [ ] Pydantic imports check karo:
+  ```bash
+  uv run python -c "from pydantic import BaseModel; from pydantic_settings import BaseSettings; print('Imports OK')"
+  ```
+- [ ] VS Code mein `Ctrl+Shift+P` dabao.
+- [ ] **Python: Select Interpreter** chuno aur apne project ka `.venv` interpreter select karo.
+
+**Important:** Tumhare `pyproject.toml` mein `requires-python = ">=3.14"` hai. Iska matlab project ko Python 3.14 ya usse newer version chahiye. Agar `uv sync` Python version ki wajah se fail ho, toh Python version install karo ya apne Python version ke mutabik `requires-python` setting adjust karo.
+
+**Kyun useful hai?** Sahi environment select karne se VS Code ko Pydantic milta hai aur import suggestions dikhte hain.
+
+**Done Check:** Import-check command `Imports OK` print kare.
+
+## Phase 2: Project ke folders aur sample data banao
+
+### Tasks
+
+- [ ] VS Code Explorer se ye folders banao:
+  ```text
+  data/raw/
+  data/processed/
+  tests/
+  ```
+- [ ] `src/ai_data_validator/` ke andar ye files banao:
+  ```text
+  schemas.py
+  validator.py
+  file_handler.py
+  main.py
+  ```
+- [ ] `data/raw/records.json` file banao.
+- [ ] Is file mein neeche diya sample JSON paste karo:
+
+```json
+[
+  {
+    "record_id": 1,
+    "prompt": "Explain quantum computing",
+    "category": "rag",
+    "confidence_score": 0.95,
+    "tags": ["physics", "ai"]
+  },
+  {
+    "record_id": -5,
+    "prompt": "Hi",
+    "category": "unknown",
+    "confidence_score": 1.5,
+    "tags": []
+  }
+]
+```
+
+- [ ] Check karo ki JSON sahi format mein hai:
+  ```bash
+  uv run python -m json.tool data/raw/records.json
+  ```
+
+Pehla record valid hai. Doosre record mein `record_id`, `prompt`, `category`, aur `confidence_score` mein problems hain.
+
+**Kyun useful hai?** Tumhare paas ek real input file hogi jise project baad mein read aur validate karega.
+
+**Done Check:** JSON check command bina error ke chale aur records print kare.
+
+## Phase 3: Python fundamentals practice karo
+
+Pydantic use karne se pehle simple Python se data handle karna seekho.
+
+### Tasks
+
+- [ ] `practice.py` naam ki file banao.
+- [ ] Sample jaise records ki list banao—har record ek dictionary ho.
+- [ ] `for` loop se har record par jao.
+- [ ] Dictionary se values print karo, jaise `record["record_id"]`.
+- [ ] Ek function banao jo records ki list accept kare.
+- [ ] Simple `if` checks se valid aur invalid records ko alag karo.
+- [ ] `try/except` use karo, taaki ek invalid record se program band na ho.
+- [ ] Function se do lists return karo: valid records aur invalid records.
+
+### Chhota example
+
+```python
+records = [
+    {"record_id": 1, "prompt": "Explain AI"},
+    {"record_id": -2, "prompt": "Bad ID"},
+]
+
+for record in records:
+    print(record["record_id"], record["prompt"])
+```
+
+**Kyun useful hai?** Isse tum Python lists, dictionaries, loops, functions, aur error handling practice karoge. Yehi skills baad mein validation pipeline mein kaam aayengi.
+
+**Done Check:** Invalid record aane ke baad bhi program baaki records check kare.
+
+## Phase 4: Pydantic model banao
+
+Ab manual checks ki jagah Pydantic se record rules validate karvao.
+
+### Rules
+
+Har record mein ye fields honi chahiye:
+
+- `record_id`: positive integer.
+- `prompt`: whitespace trim karne ke baad kam se kam 5 characters.
+- `category`: `rag`, `agent`, `etl`, ya `synthetic`.
+- `confidence_score`: `0` se `1` ke beech.
+- `tags`: strings ki list; agar na di ho toh empty list.
+
+### Tasks
+
+- [ ] `schemas.py` mein `AIInputRecord` model banao.
+- [ ] Pydantic ka `Field` use karke field limits lagao.
+- [ ] `Literal` use karke allowed categories set karo.
+- [ ] `tags` ke liye `default_factory` use karo.
+- [ ] Extra fields ko reject karne ke liye model configure karo.
+- [ ] `prompt` par validator banao jo aage validation se pehle whitespace trim kare.
+- [ ] Ek valid aur ek invalid record model se validate karke dekho.
+
+### Example
+
+```python
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class AIInputRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record_id: int = Field(gt=0)
+    prompt: str = Field(min_length=5)
+    category: Literal["rag", "agent", "etl", "synthetic"]
+    confidence_score: float = Field(ge=0, le=1)
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("prompt", mode="before")
+    @classmethod
+    def strip_prompt(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+```
+
+**Kyun useful hai?** Pydantic rules khud check karta hai aur invalid data ke liye batata hai ki kaunsa field fail hua.
+
+**Done Check:** Valid record model banaye aur invalid record par Pydantic validation error de.
+
+## Phase 5: Validation pipeline banao
+
+Ab har record ko model ke through validate karo aur valid records ko errors wale records se alag karo.
+
+### Tasks
+
+- [ ] `validator.py` mein `process_raw_records` function banao.
+- [ ] Function records ki list accept kare.
+- [ ] Har record ko `AIInputRecord.model_validate(...)` se check kare.
+- [ ] Valid records ko ek list mein add kare.
+- [ ] `ValidationError` catch karke invalid record aur uske errors ko doosri list mein add kare.
+- [ ] Dono lists function se return karo.
+- [ ] Sample data se function chalao.
+
+### Example logic
+
+```python
+try:
+    record = AIInputRecord.model_validate(item)
+    valid_records.append(record)
+except ValidationError as error:
+    error_logs.append(
+        {
+            "raw_data": item,
+            "errors": error.errors(),
+        }
+    )
+```
+
+Iske liye file ke top par ye import bhi chahiye:
+
+```python
+from pydantic import ValidationError
+```
+
+**Kyun useful hai?** Ek record invalid ho, tab bhi program baaki records process kar sakta hai. Isse real-world data files handle karna easier hota hai.
+
+**Done Check:** Function valid aur invalid records ko do alag lists mein return kare.
+
+## Phase 6: JSON file read aur write karo
+
+Abhi tak data Python code se aa raha tha. Is phase mein program files se data read aur output files mein save karega.
+
+### Tasks
+
+- [ ] `file_handler.py` mein input JSON read karne ka function banao.
+- [ ] `pathlib.Path` aur Python ke `json` module ka use karo.
+- [ ] Check karo ki input file ka data records ki list hai.
+- [ ] Missing file aur galat JSON ke liye clear error message do.
+- [ ] Valid Pydantic models ko JSON-compatible dictionaries mein badlo:
+  ```python
+  record.model_dump(mode="json")
+  ```
+- [ ] Valid records ko `data/processed/valid_records.json` mein save karo.
+- [ ] Validation errors ko `data/processed/errors.json` mein save karo.
+- [ ] Zaroorat padne par output directory automatically create karo.
+
+### Useful Python methods
+
+JSON read karne ke liye `json.load(...)` aur JSON save karne ke liye `json.dump(...)` practice karo.
+
+**Kyun useful hai?** Data sirf code mein nahi rahega; program files process karke permanent output bana sakega.
+
+**Done Check:** Program chalane ke baad `valid_records.json` aur `errors.json` dono ban jaayen.
+
+## Phase 7: Terminal se program chalao
+
+`main.py` program ke alag parts ko connect karega: input read karna, records validate karna, aur output save karna.
+
+### Tasks
+
+- [ ] `main.py` mein `main()` function banao.
+- [ ] `argparse` se input file aur output folder ka path accept karo.
+- [ ] Valid aur invalid records ki ginti terminal par print karo.
+- [ ] Output files ke paths terminal par print karo.
+- [ ] Apne `pyproject.toml` ka script entry update karo.
+
+Tumhare current `pyproject.toml` mein ye hai:
+
+```toml
+ai-data-validator = "ai_data_validator:main"
+```
+
+Agar `main()` function `main.py` ke andar hoga, toh ise is tarah badlo:
+
+```toml
+ai-data-validator = "ai_data_validator.main:main"
+```
+
+- [ ] `pyproject.toml` badalne ke baad chalao:
+  ```bash
+  uv sync
+  ```
+
+### Example command
+
+```bash
+uv run ai-data-validator --input data/raw/records.json --output-dir data/processed
+```
+
+**Kyun useful hai?** User ko Python file edit kiye bina alag input files validate karne ka option milega.
+
+**Done Check:** Ek terminal command se poora project run ho.
+
+## Phase 8: Pytest se tests likho
+
+Tests se tum check karoge ki tumhara code aaj bhi aur future changes ke baad bhi sahi kaam kar raha hai.
+
+### Tasks
+
+- [ ] `tests/test_schemas.py` mein valid record ka test likho.
+- [ ] Zero ya negative `record_id` ka test likho.
+- [ ] Chhote aur sirf spaces wale `prompt` ka test likho.
+- [ ] Check karo ki prompt ke extra spaces trim hote hain.
+- [ ] Galat `category` ka test likho.
+- [ ] `confidence_score` `0` se kam aur `1` se zyada hone ka test likho.
+- [ ] `tags` na dene par empty list milti hai—ye check karo.
+- [ ] Extra field reject hota hai—ye check karo.
+- [ ] `tests/test_validator.py` mein valid aur invalid records separate hone ka test likho.
+- [ ] Tests run karo:
+  ```bash
+  uv run pytest
+  ```
+
+**Kyun useful hai?** Code badalne ke baad tum tests chala kar jaldi jaan sakte ho ki pehle se working functionality ab bhi theek hai ya nahi.
+
+**Done Check:** Saare tests pass hon.
+
+## Phase 9: Code clean aur project ready karo
+
+### Tasks
+
+- [ ] Functions aur variables par type hints lagao.
+- [ ] Important functions ke liye chhote docstrings likho.
+- [ ] Ruff se code format karo:
+
+  ```bash
+  uv run ruff format .
+  ```
+- [ ] Ruff se code check karo:
+  ```bash
+  uv run ruff check .
+  ```
+- [ ] Tests dobara run karo:
+  ```bash
+  uv run pytest
+  ```
+- [ ] README mein project ka purpose, setup, command, input format, aur output files samjhao.
+- [ ] `.gitignore` check karo, taaki `.venv` aur temporary files Git mein na jaayen.
+- [ ] Project Git mein save karo:
+  ```bash
+  git add .
+  git commit -m "Build AI data validator"
+  ```
+
+**Kyun useful hai?** Clean code aur achha README tumhare project ko samajhna, maintain karna, aur doosron ke saath share karna easier banate hain.
+
+## Final Project Preview
+
+Tumhara project aakhir mein kuch aisa dikhega:
+
+```text
+ai-data-validator/
+├── data/
+│   ├── raw/
+│   │   └── records.json
+│   └── processed/
+│       ├── valid_records.json
+│       └── errors.json
+├── src/
+│   └── ai_data_validator/
+│       ├── __init__.py
+│       ├── schemas.py
+│       ├── validator.py
+│       ├── file_handler.py
+│       └── main.py
+├── tests/
+│   ├── test_schemas.py
+│   └── test_validator.py
+├── README.md
+└── pyproject.toml
+```
+
+Command chalane par output kuch aisa hoga:
+
+```text
+AI Data Validator
+Total records: 2
+Valid records: 1
+Invalid records: 1
+
+Valid records saved to: data/processed/valid_records.json
+Errors saved to: data/processed/errors.json
+```
+
+`valid_records.json` mein pehla record hoga. `errors.json` mein doosre record ka data aur uske validation errors honge.
+
+## Abhi tumhara pehla step
+
+- [ ] Project root ke terminal mein `uv sync` chalao.
+- [ ] VS Code mein `.venv` interpreter select karo.
+- [ ] `data/raw/records.json` banao aur sample JSON paste karo.
+- [ ] JSON check command run karo.
+
+Pehle ye chaar tasks complete karo; uske baad Pydantic model banana shuru karo.
