@@ -1,0 +1,58 @@
+[
+  {
+    "record_number": 1,
+    "raw_data": {
+      "record_id": -5,
+      "prompt": "Hi",
+      "category": "unknown",
+      "confidence_score": 1.5,
+      "tags": []
+    },
+    "errors": [
+      {
+        "type": "greater_than_equal",
+        "loc": [
+          "record_id"
+        ],
+        "msg": "Input should be greater than or equal to 1",
+        "input": -5,
+        "ctx": {
+          "ge": 1
+        }
+      },
+      {
+        "type": "string_too_short",
+        "loc": [
+          "prompt"
+        ],
+        "msg": "String should have at least 5 characters",
+        "input": "Hi",
+        "ctx": {
+          "min_length": 5
+        }
+      },
+      {
+        "type": "literal_error",
+        "loc": [
+          "category"
+        ],
+        "msg": "Input should be 'rag', 'agent', 'etl' or 'synthetic'",
+        "input": "unknown",
+        "ctx": {
+          "expected": "'rag', 'agent', 'etl' or 'synthetic'"
+        }
+      },
+      {
+        "type": "less_than_equal",
+        "loc": [
+          "confidence_score"
+        ],
+        "msg": "Input should be less than or equal to 1",
+        "input": 1.5,
+        "ctx": {
+          "le": 1.0
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "record_id": 1,
+    "prompt": "Explain quantum computing",
+    "category": "rag",
+    "confidence_score": 0.95,
+    "tags": [
+      "physics",
+      "ai"
+    ]
+  }
+]
