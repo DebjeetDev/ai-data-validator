@@ -16,7 +16,6 @@ def test_mixed_records_are_saparated():
     }
 
     records, errors = process_raw_records([valid, invalid])
-    print("valid", records[0])
 
     # test-A asserr
     assert len(records) == 1
@@ -95,3 +94,79 @@ def test_all_invalid_records():
     assert len(errors) == 2
     assert errors[0]["record_number"] == 0
     assert errors[1]["record_number"] == 1
+
+
+def test_rejects_invalid_and_accepts_valid():
+    invalid = {
+        "record_id": 0,
+        "prompt": "Explain Python",
+        "category": "rag",
+        "confidence_score": 0.8,
+    }
+    valid = {
+        "record_id": 1,
+        "prompt": "Explain Python",
+        "category": "rag",
+        "confidence_score": 0.8,
+    }
+
+    records, errors = process_raw_records([invalid, valid])
+    assert len(records) == 1
+    assert len(errors) == 1
+
+    assert errors[0]["record_number"] == 0
+    assert records[0].record_id == 1
+
+
+def test_confidence_score_boundaries():
+    for score in [0, 1]:
+        data = {
+            "record_id": 1,
+            "prompt": "Explain Python",
+            "category": "rag",
+            "confidence_score": score,
+        }
+        records, errors = process_raw_records([data])
+
+        assert len(records) == 1, f"score={score} should be valid"
+        assert not errors
+
+    for score in [-1.01, 1.01]:
+        data = {
+            "record_id": 1,
+            "prompt": "Explain Python",
+            "category": "rag",
+            "confidence_score": score,
+        }
+        records, errors = process_raw_records([data])
+        assert len(errors) == 1
+        assert not records, f"score={score} should be invalid"
+
+
+def test_missing_required_field():
+    data = {
+        "record_id": 1,
+        "category": "rag",
+        "confidence_score": 1,
+    }
+    records, errors = process_raw_records([data])
+    assert not records
+    assert len(errors) == 1
+    assert errors[0]["errors"][0]["loc"] == ("prompt",)
+    assert errors[0]["errors"][0]["type"] == "missing"
+
+
+def test_apply_extra_field():
+    data = {
+        "record_id": 1,
+        "prompt": "Explain Python",
+        "category": "rag",
+        "confidence_score": 1,
+        "speacil": "Today",
+    }
+    records, errors = process_raw_records([data])
+    assert not records
+
+    assert len(errors) == 1
+    assert errors[0]["errors"][0]["type"] == "extra_forbidden"
+    assert errors[0]["errors"][0]["loc"] == ("speacil",)
