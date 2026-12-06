@@ -18,7 +18,7 @@ def load_records(path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError as e:
                 raise ValueError(f"Invalid JSON in {path}: {e}") from e
     except FileNotFoundError:
-        raise ValueError(f"Input file not found: {path}")
+        raise FileNotFoundError(f"Input file not found: {path}")
 
     if not isinstance(data, list):
         raise TypeError(
